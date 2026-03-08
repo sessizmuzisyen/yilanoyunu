@@ -1,0 +1,887 @@
+﻿<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boss'lu Yilan Oyunu</title>
+  <style>
+    :root {
+      --bg: #0f1720;
+      --panel: #172433;
+      --panel-2: #0b1119;
+      --text: #eaf2ff;
+      --muted: #9ab0cb;
+      --good: #34d399;
+      --warn: #f59e0b;
+      --bad: #f87171;
+      --snake: #54f8a6;
+      --food: #ffcf56;
+      --hazard: #ff6b6b;
+      --accent: #73b9ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(circle at 20% 20%, #1d2d45 0%, transparent 36%),
+        radial-gradient(circle at 80% 0%, #102947 0%, transparent 33%),
+        linear-gradient(145deg, #081019 0%, #0f1720 55%, #0b141e 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .watermark {
+      position: fixed;
+      top: 10px;
+      right: 16px;
+      font-size: clamp(28px, 5vw, 62px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: rgba(234, 242, 255, 0.14);
+      text-transform: lowercase;
+      user-select: none;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .wrap {
+      width: min(980px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 14px;
+    }
+
+    .game-card,
+    .panel {
+      border: 1px solid #2a3f59;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #112033 0%, #0d1a29 100%);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .game-card {
+      padding: 10px;
+    }
+
+    .mobile-controls {
+      margin-top: 10px;
+      display: none;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    body.mobile-mode .mobile-controls {
+      display: grid;
+    }
+
+    .mobile-key,
+    .mobile-spacer {
+      min-height: 48px;
+      border-radius: 10px;
+    }
+
+    .mobile-spacer {
+      border: 1px dashed #2b3f58;
+      background: rgba(12, 20, 30, 0.35);
+    }
+
+    .mobile-key {
+      border: 1px solid #406286;
+      background: linear-gradient(180deg, #204565, #16324f);
+      color: #eef6ff;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .mobile-key:active {
+      filter: brightness(1.12);
+    }
+
+    .mobile-key.wide {
+      grid-column: span 3;
+    }
+
+    .panel {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background:
+        linear-gradient(0deg, rgba(24, 39, 57, 0.35), rgba(24, 39, 57, 0.35)),
+        linear-gradient(90deg, #0f1a27 1px, transparent 1px),
+        linear-gradient(0deg, #0f1a27 1px, transparent 1px),
+        #09111a;
+      background-size: 100% 100%, 24px 24px, 24px 24px, 100% 100%;
+    }
+
+    .stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #24374f;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(8, 16, 25, 0.55);
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .value {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .hp-bar {
+      width: 100%;
+      height: 12px;
+      background: #1f3147;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #304762;
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f87171, #f43f5e);
+      transition: width 120ms linear;
+    }
+
+    .status {
+      min-height: 42px;
+      border: 1px dashed #365173;
+      border-radius: 10px;
+      padding: 8px;
+      color: #d6e7ff;
+      background: rgba(9, 17, 26, 0.52);
+      font-size: 14px;
+      line-height: 1.3;
+    }
+
+    .controls {
+      font-size: 13px;
+      color: #bfd4ef;
+      line-height: 1.45;
+    }
+
+    .mode-wrap {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mode-btn {
+      border: 1px solid #3a587b;
+      background: #0e1e31;
+      color: #cfe3ff;
+      border-radius: 9px;
+      padding: 8px 6px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      border-color: #7cc4ff;
+      background: linear-gradient(180deg, #22476d, #193758);
+      color: #ffffff;
+    }
+
+    .btn {
+      border: 1px solid #3a587b;
+      background: linear-gradient(180deg, #173555, #122640);
+      color: #e8f2ff;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      filter: brightness(1.08);
+    }
+
+    @media (max-width: 900px) {
+      .wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="watermark">sonatacello</div>
+  <div class="wrap">
+    <div class="game-card">
+      <canvas id="game" width="720" height="720"></canvas>
+      <div id="mobileControls" class="mobile-controls">
+        <div class="mobile-spacer"></div>
+        <button class="mobile-key" type="button" data-dir="up">YUKARI</button>
+        <div class="mobile-spacer"></div>
+        <button class="mobile-key" type="button" data-dir="left">SOL</button>
+        <button class="mobile-key" type="button" data-dir="down">ASAGI</button>
+        <button class="mobile-key" type="button" data-dir="right">SAG</button>
+        <button class="mobile-key wide" type="button" data-action="pause">DURAKLAT / DEVAM</button>
+      </div>
+    </div>
+    <aside class="panel">
+      <div class="stat"><span class="muted">Skor</span><span id="score" class="value">0</span></div>
+      <div class="stat"><span class="muted">Can</span><span id="lives" class="value">3</span></div>
+      <div class="stat"><span class="muted">Durum</span><span id="mode" class="value">Normal</span></div>
+      <div class="stat"><span class="muted">Zorluk</span><span id="difficultyText" class="value">Orta</span></div>
+      <div class="stat"><span class="muted">Kontrol</span><span id="controlModeText" class="value">PC</span></div>
+      <div class="stat"><span class="muted">Boss</span><span id="bossName" class="value">Yok</span></div>
+
+      <div>
+        <div class="muted" style="margin-bottom:6px;">Boss HP</div>
+        <div class="hp-bar"><div id="bossHp" class="hp-fill"></div></div>
+      </div>
+
+      <div id="status" class="status">Baslamak icin bir yone git.</div>
+      <div class="mode-wrap">
+        <button class="mode-btn" data-mode="easy">Kolay</button>
+        <button class="mode-btn active" data-mode="medium">Orta</button>
+        <button class="mode-btn" data-mode="hard">Zor</button>
+      </div>
+      <button id="toggleControlModeBtn" class="btn">Kontrol Modu: PC</button>
+      <button id="restartBtn" class="btn">Yeniden Baslat (R)</button>
+
+      <div class="controls">
+        <div><strong>Kontroller</strong></div>
+        <div>WASD / Yon tuslari: Hareket</div>
+        <div>Bosluk: Duraklat</div>
+        <div>R: Restart</div>
+        <div style="margin-top:8px;">
+          Her 6 yemekte bir farkli boss gelir.<br />
+          Boss savasinda mavi kurelere ulasarak boss HP dusur.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+    const modeEl = document.getElementById("mode");
+    const difficultyTextEl = document.getElementById("difficultyText");
+    const controlModeTextEl = document.getElementById("controlModeText");
+    const bossNameEl = document.getElementById("bossName");
+    const bossHpEl = document.getElementById("bossHp");
+    const statusEl = document.getElementById("status");
+    const restartBtn = document.getElementById("restartBtn");
+    const toggleControlModeBtn = document.getElementById("toggleControlModeBtn");
+    const mobileControlsEl = document.getElementById("mobileControls");
+    const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+    const mobileControlButtons = Array.from(document.querySelectorAll(".mobile-key"));
+
+    const CELL = 24;
+    const GRID = 30;
+
+    const BOSS_ROTATION = [
+      { id: "golem", name: "Tas Golemi", maxHp: 8, color: "#9ca3af" },
+      { id: "shaman", name: "Golge Saman", maxHp: 10, color: "#a78bfa" },
+      { id: "dragon", name: "Ates Ejderi", maxHp: 12, color: "#fb7185" }
+    ];
+
+    const DIFFICULTY = {
+      easy: { label: "Kolay", tickMs: 145 },
+      medium: { label: "Orta", tickMs: 105 },
+      hard: { label: "Zor", tickMs: 78 }
+    };
+
+    let snake;
+    let dir;
+    let queuedDir;
+    let food;
+    let orb;
+    let hazards;
+    let boss;
+    let bossFight;
+    let bossIndex;
+    let score;
+    let lives;
+    let foodsEaten;
+    let paused;
+    let gameOver;
+    let started;
+    let tickCount;
+    let flashUntil;
+    let flashColor;
+    let lastTickTime;
+    let currentDifficulty;
+    let tickMs;
+    let controlMode;
+
+    function setDifficulty(mode, silent = false) {
+      if (!DIFFICULTY[mode]) return;
+      currentDifficulty = mode;
+      tickMs = DIFFICULTY[mode].tickMs;
+      modeButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      if (!silent) {
+        setStatus(`Zorluk: ${DIFFICULTY[mode].label}. Hizlar guncellendi.`);
+      }
+      renderHud();
+    }
+
+    function setControlMode(mode, silent = false) {
+      if (mode !== "pc" && mode !== "mobile") return;
+      controlMode = mode;
+      document.body.classList.toggle("mobile-mode", mode === "mobile");
+      controlModeTextEl.textContent = mode === "mobile" ? "Mobile" : "PC";
+      toggleControlModeBtn.textContent = mode === "mobile"
+        ? "Kontrol Modu: Mobile (PC'ye gec)"
+        : "Kontrol Modu: PC (Mobile'a gec)";
+      if (!silent) {
+        setStatus(`Kontrol modu: ${controlModeTextEl.textContent}`);
+      }
+      renderHud();
+    }
+
+    function resetGame() {
+      snake = [
+        { x: 10, y: 15 },
+        { x: 9, y: 15 },
+        { x: 8, y: 15 }
+      ];
+      dir = { x: 1, y: 0 };
+      queuedDir = { x: 1, y: 0 };
+      score = 0;
+      lives = 3;
+      foodsEaten = 0;
+      bossFight = false;
+      bossIndex = -1;
+      boss = null;
+      orb = null;
+      hazards = [];
+      paused = false;
+      gameOver = false;
+      started = false;
+      tickCount = 0;
+      flashUntil = 0;
+      flashColor = "rgba(248, 113, 113, 0.35)";
+      if (!currentDifficulty) {
+        setDifficulty("medium", true);
+      }
+      if (!controlMode) {
+        const preferMobile = window.matchMedia("(max-width: 900px)").matches || navigator.maxTouchPoints > 0;
+        setControlMode(preferMobile ? "mobile" : "pc", true);
+      }
+      food = randomFreeCell();
+      setStatus("Baslamak icin bir yone git.");
+      renderHud();
+      draw();
+    }
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function renderHud() {
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+      modeEl.textContent = bossFight ? "Boss Savasi" : (paused ? "Duraklatildi" : "Normal");
+      difficultyTextEl.textContent = currentDifficulty ? DIFFICULTY[currentDifficulty].label : "-";
+      controlModeTextEl.textContent = controlMode === "mobile" ? "Mobile" : "PC";
+      bossNameEl.textContent = boss ? boss.name : "Yok";
+      if (boss) {
+        const pct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+        bossHpEl.style.width = pct + "%";
+      } else {
+        bossHpEl.style.width = "0%";
+      }
+    }
+
+    function onSnake(pos) {
+      return snake.some((s) => s.x === pos.x && s.y === pos.y);
+    }
+
+    function onHazard(pos) {
+      return hazards.some((h) => h.x === pos.x && h.y === pos.y);
+    }
+
+    function onBoss(pos) {
+      if (!boss) return false;
+      if (boss.id === "dragon") {
+        return boss.segments.some((p) => p.x === pos.x && p.y === pos.y);
+      }
+      return boss.x === pos.x && boss.y === pos.y;
+    }
+
+    function randomFreeCell() {
+      for (let i = 0; i < 400; i++) {
+        const pos = {
+          x: Math.floor(Math.random() * GRID),
+          y: Math.floor(Math.random() * GRID)
+        };
+        const blocked = onSnake(pos) || onHazard(pos) || onBoss(pos) ||
+          (food && food.x === pos.x && food.y === pos.y) ||
+          (orb && orb.x === pos.x && orb.y === pos.y);
+        if (!blocked) return pos;
+      }
+      return { x: 0, y: 0 };
+    }
+
+    function spawnFood() {
+      food = randomFreeCell();
+    }
+
+    function spawnOrb() {
+      orb = randomFreeCell();
+    }
+
+    function spawnBoss() {
+      bossIndex = (bossIndex + 1) % BOSS_ROTATION.length;
+      const preset = BOSS_ROTATION[bossIndex];
+      const pos = randomFreeCell();
+
+      if (preset.id === "golem") {
+        boss = {
+          ...preset,
+          hp: preset.maxHp,
+          x: pos.x,
+          y: pos.y,
+          stepDelay: 0
+        };
+      } else if (preset.id === "shaman") {
+        boss = {
+          ...preset,
+          hp: preset.maxHp,
+          x: pos.x,
+          y: pos.y,
+          teleportCd: 5,
+          shootCd: 2
+        };
+      } else {
+        const segments = [];
+        for (let i = 0; i < 5; i++) {
+          segments.push({ x: Math.max(0, pos.x - i), y: pos.y });
+        }
+        boss = {
+          ...preset,
+          hp: preset.maxHp,
+          segments,
+          vx: 1,
+          vy: 0
+        };
+      }
+
+      bossFight = true;
+      hazards = [];
+      spawnOrb();
+      setStatus(`${boss.name} ortaya cikti! Mavi kureleri topla.`);
+      flashColor = "rgba(115, 185, 255, 0.28)";
+      flashUntil = performance.now() + 260;
+    }
+
+    function defeatBoss() {
+      score += 250;
+      setStatus(`${boss.name} yenildi! +250 skor.`);
+      boss = null;
+      bossFight = false;
+      orb = null;
+      hazards = [];
+      spawnFood();
+      renderHud();
+    }
+
+    function loseLife(reason) {
+      lives -= 1;
+      flashColor = "rgba(248, 113, 113, 0.40)";
+      flashUntil = performance.now() + 260;
+
+      if (lives <= 0) {
+        lives = 0;
+        gameOver = true;
+        setStatus(`Oyun bitti. ${reason} | R ile tekrar basla.`);
+        renderHud();
+        return;
+      }
+
+      snake = [
+        { x: 10, y: 15 },
+        { x: 9, y: 15 },
+        { x: 8, y: 15 }
+      ];
+      dir = { x: 1, y: 0 };
+      queuedDir = { x: 1, y: 0 };
+      started = false;
+      setStatus(`${reason} Bir can gitti.`);
+      renderHud();
+    }
+
+    function updateBoss() {
+      if (!boss) return;
+
+      if (boss.id === "golem") {
+        boss.stepDelay += 1;
+        if (boss.stepDelay >= 2) {
+          boss.stepDelay = 0;
+          const head = snake[0];
+          const dx = Math.sign(head.x - boss.x);
+          const dy = Math.sign(head.y - boss.y);
+          if (Math.abs(head.x - boss.x) > Math.abs(head.y - boss.y)) {
+            boss.x += dx;
+          } else {
+            boss.y += dy;
+          }
+          boss.x = Math.max(0, Math.min(GRID - 1, boss.x));
+          boss.y = Math.max(0, Math.min(GRID - 1, boss.y));
+        }
+
+        if (tickCount % 5 === 0) {
+          const points = [
+            { x: boss.x + 1, y: boss.y },
+            { x: boss.x - 1, y: boss.y },
+            { x: boss.x, y: boss.y + 1 },
+            { x: boss.x, y: boss.y - 1 }
+          ];
+          points.forEach((p) => {
+            if (p.x >= 0 && p.x < GRID && p.y >= 0 && p.y < GRID) {
+              hazards.push({ x: p.x, y: p.y, ttl: 3, moving: false, color: "#fb7185" });
+            }
+          });
+        }
+      } else if (boss.id === "shaman") {
+        boss.teleportCd -= 1;
+        boss.shootCd -= 1;
+
+        if (boss.teleportCd <= 0) {
+          const p = randomFreeCell();
+          boss.x = p.x;
+          boss.y = p.y;
+          boss.teleportCd = 6;
+          hazards.push({ x: boss.x, y: boss.y, ttl: 2, moving: false, color: "#c084fc" });
+        }
+
+        if (boss.shootCd <= 0) {
+          boss.shootCd = 2;
+          const dirs = [
+            { x: 1, y: 0 },
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 0, y: -1 }
+          ];
+          dirs.forEach((d) => {
+            hazards.push({
+              x: boss.x + d.x,
+              y: boss.y + d.y,
+              vx: d.x,
+              vy: d.y,
+              ttl: 6,
+              moving: true,
+              color: "#a855f7"
+            });
+          });
+        }
+      } else if (boss.id === "dragon") {
+        const head = boss.segments[0];
+        let nextX = head.x + boss.vx;
+        let nextY = head.y + boss.vy;
+
+        if (nextX < 0 || nextX >= GRID) {
+          boss.vx *= -1;
+          nextX = head.x + boss.vx;
+        }
+
+        if (nextY < 0 || nextY >= GRID) {
+          boss.vy *= -1;
+          nextY = head.y + boss.vy;
+        }
+
+        if (tickCount % 8 === 0) {
+          const dirs = [
+            { x: 1, y: 0 }, { x: -1, y: 0 },
+            { x: 0, y: 1 }, { x: 0, y: -1 }
+          ];
+          const d = dirs[Math.floor(Math.random() * dirs.length)];
+          boss.vx = d.x;
+          boss.vy = d.y;
+        }
+
+        const newHead = { x: nextX, y: nextY };
+        boss.segments.unshift(newHead);
+        const tail = boss.segments.pop();
+        hazards.push({
+          x: tail.x,
+          y: tail.y,
+          ttl: 4,
+          moving: false,
+          color: "#ef4444"
+        });
+      }
+    }
+
+    function updateHazards() {
+      const next = [];
+      for (const h of hazards) {
+        let x = h.x;
+        let y = h.y;
+        if (h.moving) {
+          x += h.vx;
+          y += h.vy;
+        }
+        if (x < 0 || x >= GRID || y < 0 || y >= GRID) {
+          continue;
+        }
+        const ttl = h.ttl - 1;
+        if (ttl <= 0) {
+          continue;
+        }
+        next.push({ ...h, x, y, ttl });
+      }
+      hazards = next;
+    }
+
+    function step() {
+      if (paused || gameOver) return;
+      tickCount += 1;
+
+      if (!started) return;
+
+      if (queuedDir.x !== -dir.x || queuedDir.y !== -dir.y) {
+        dir = { ...queuedDir };
+      }
+
+      const newHead = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+      if (newHead.x < 0 || newHead.x >= GRID || newHead.y < 0 || newHead.y >= GRID) {
+        loseLife("Duvara carptin.");
+        return;
+      }
+
+      if (snake.some((s) => s.x === newHead.x && s.y === newHead.y)) {
+        loseLife("Kendine carptin.");
+        return;
+      }
+
+      snake.unshift(newHead);
+      let grew = false;
+
+      if (!bossFight && food && newHead.x === food.x && newHead.y === food.y) {
+        score += 10;
+        foodsEaten += 1;
+        grew = true;
+        spawnFood();
+
+        if (foodsEaten % 6 === 0) {
+          spawnBoss();
+        }
+      }
+
+      if (bossFight && orb && newHead.x === orb.x && newHead.y === orb.y) {
+        boss.hp -= 1;
+        score += 50;
+        grew = true;
+        if (boss.hp > 0) {
+          spawnOrb();
+          setStatus(`${boss.name} hasar aldi! Kalan HP: ${boss.hp}`);
+        }
+        if (boss.hp <= 0) {
+          defeatBoss();
+        }
+      }
+
+      if (!grew) {
+        snake.pop();
+      }
+
+      if (bossFight && onBoss(newHead)) {
+        loseLife("Bossa carptin.");
+        return;
+      }
+
+      if (onHazard(newHead)) {
+        loseLife("Tehlikeli alana girdin.");
+        return;
+      }
+
+      if (bossFight) {
+        updateBoss();
+        updateHazards();
+        if (onBoss(snake[0])) {
+          loseLife("Boss ustune geldi.");
+          return;
+        }
+        if (onHazard(snake[0])) {
+          loseLife("Mermiye yakalandin.");
+          return;
+        }
+      }
+
+      renderHud();
+    }
+
+    function drawCell(x, y, color, radius = 6) {
+      const px = x * CELL;
+      const py = y * CELL;
+      ctx.fillStyle = color;
+      roundRect(ctx, px + 2, py + 2, CELL - 4, CELL - 4, radius);
+      ctx.fill();
+    }
+
+    function roundRect(context, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      context.beginPath();
+      context.moveTo(x + rr, y);
+      context.arcTo(x + w, y, x + w, y + h, rr);
+      context.arcTo(x + w, y + h, x, y + h, rr);
+      context.arcTo(x, y + h, x, y, rr);
+      context.arcTo(x, y, x + w, y, rr);
+      context.closePath();
+    }
+
+    function drawBoss() {
+      if (!boss) return;
+
+      if (boss.id === "dragon") {
+        boss.segments.forEach((p, i) => {
+          const alpha = Math.max(0.35, 1 - i * 0.12);
+          const color = `rgba(251, 113, 133, ${alpha})`;
+          drawCell(p.x, p.y, color, 7);
+        });
+      } else {
+        drawCell(boss.x, boss.y, boss.color, 7);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (food && !bossFight) {
+        drawCell(food.x, food.y, "#ffcf56", 8);
+      }
+
+      if (bossFight && orb) {
+        drawCell(orb.x, orb.y, "#60a5fa", 9);
+      }
+
+      for (const h of hazards) {
+        drawCell(h.x, h.y, h.color || "#f87171", 6);
+      }
+
+      drawBoss();
+
+      snake.forEach((seg, i) => {
+        if (i === 0) {
+          drawCell(seg.x, seg.y, "#54f8a6", 8);
+        } else {
+          drawCell(seg.x, seg.y, "rgba(84, 248, 166, 0.82)", 6);
+        }
+      });
+
+      if (performance.now() < flashUntil) {
+        ctx.fillStyle = flashColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      if (paused && !gameOver) {
+        ctx.fillStyle = "rgba(8, 14, 23, 0.58)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#dbeafe";
+        ctx.font = "bold 42px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.fillText("Duraklatildi", canvas.width / 2, canvas.height / 2);
+      }
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(8, 14, 23, 0.67)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fee2e2";
+        ctx.font = "bold 48px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.fillText("Oyun Bitti", canvas.width / 2, canvas.height / 2 - 12);
+        ctx.font = "24px Segoe UI";
+        ctx.fillStyle = "#dbeafe";
+        ctx.fillText(`Skor: ${score}`, canvas.width / 2, canvas.height / 2 + 26);
+      }
+    }
+
+    function gameLoop(ts) {
+      if (!lastTickTime) lastTickTime = ts;
+      const delta = ts - lastTickTime;
+      if (delta >= tickMs) {
+        step();
+        draw();
+        lastTickTime = ts;
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    function queueDirection(nx, ny) {
+      if (gameOver) return;
+      queuedDir = { x: nx, y: ny };
+      started = true;
+    }
+
+    function togglePause() {
+      if (gameOver) return;
+      paused = !paused;
+      setStatus(paused ? "Oyun duraklatildi." : "Oyun devam ediyor.");
+      renderHud();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "arrowup" || key === "w") queueDirection(0, -1);
+      if (key === "arrowdown" || key === "s") queueDirection(0, 1);
+      if (key === "arrowleft" || key === "a") queueDirection(-1, 0);
+      if (key === "arrowright" || key === "d") queueDirection(1, 0);
+
+      if (key === " ") {
+        togglePause();
+      }
+
+      if (key === "r") {
+        resetGame();
+      }
+    });
+
+    restartBtn.addEventListener("click", resetGame);
+    toggleControlModeBtn.addEventListener("click", () => {
+      const nextMode = controlMode === "mobile" ? "pc" : "mobile";
+      setControlMode(nextMode);
+    });
+    modeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setDifficulty(btn.dataset.mode);
+      });
+    });
+    mobileControlButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dir = btn.dataset.dir;
+        const action = btn.dataset.action;
+        if (dir === "up") queueDirection(0, -1);
+        if (dir === "down") queueDirection(0, 1);
+        if (dir === "left") queueDirection(-1, 0);
+        if (dir === "right") queueDirection(1, 0);
+        if (action === "pause") togglePause();
+      });
+    });
+
+    resetGame();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
